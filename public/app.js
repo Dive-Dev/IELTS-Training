@@ -74,7 +74,7 @@ async function api(url, opts = {}) {
       if (newPassword.length < 4) throw new Error('New password must be at least 4 characters.');
       const users = getStaticUsers();
       const idx = users.findIndex((u) => u.email === email);
-      if (idx === -1) throw new Error('No account found with that email.');
+      if (idx === -1) throw new Error('No account found with that email on this browser. Click "Create Account" to register.');
       users[idx].password = newPassword;
       setStaticStore('ielts_users_v1', users);
       return { message: 'Password updated! You can now log in with your new password.' };
@@ -243,6 +243,7 @@ document.addEventListener('keydown', (e) => {
 document.getElementById('tabLogin').addEventListener('click', () => setAuthMode('login'));
 document.getElementById('tabRegister').addEventListener('click', () => setAuthMode('register'));
 document.getElementById('tabForgot').addEventListener('click', () => setAuthMode('forgot'));
+document.getElementById('forgotLinkBtn').addEventListener('click', () => setAuthMode('forgot'));
 
 function setAuthMode(mode) {
   state.authMode = mode;
@@ -250,6 +251,9 @@ function setAuthMode(mode) {
   document.getElementById('tabRegister').classList.toggle('active', mode === 'register');
   document.getElementById('tabForgot').classList.toggle('active', mode === 'forgot');
   document.getElementById('registerFields').style.display = mode === 'register' ? 'block' : 'none';
+  document.getElementById('confirmPasswordGroup').style.display = mode === 'forgot' ? 'block' : 'none';
+  document.getElementById('forgotLinkWrap').style.display = mode === 'login' ? 'block' : 'none';
+  document.getElementById('authConfirmPassword').required = mode === 'forgot';
   document.getElementById('authModalTitle').textContent =
     mode === 'register' ? 'Create Account' : mode === 'forgot' ? 'Reset Password' : 'Simple Login';
   document.getElementById('authPasswordLabel').textContent = mode === 'forgot' ? 'New Password' : 'Password';
@@ -267,13 +271,20 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
     const email = document.getElementById('authEmail').value;
     const password = document.getElementById('authPassword').value;
     if (state.authMode === 'forgot') {
+      const confirmPw = document.getElementById('authConfirmPassword').value;
+      if (password !== confirmPw) {
+        document.getElementById('authError').textContent = 'Passwords do not match.';
+        return;
+      }
       const res = await api('/api/auth/forgot-password', {
         method: 'POST',
         body: JSON.stringify({ email, newPassword: password })
       });
       document.getElementById('authPassword').value = '';
+      document.getElementById('authConfirmPassword').value = '';
       setAuthMode('login');
       document.getElementById('authSuccess').textContent = res.message;
+      showToast('Password updated! You can now log in.');
       return;
     }
     let res;

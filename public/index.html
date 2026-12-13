@@ -267,12 +267,12 @@
     <div class="modal-card">
       <div class="modal-header">
         <h3 id="authModalTitle">Simple Login</h3>
-        <button class="close-btn" id="closeAuthBtn">&times;</button>
+        <button type="button" class="close-btn" id="closeAuthBtn">&times;</button>
       </div>
       <div class="auth-tabs">
-        <button class="pill active" id="tabLogin">Login</button>
-        <button class="pill" id="tabRegister">Create Account</button>
-        <button class="pill" id="tabForgot">Forgot Password</button>
+        <button type="button" class="pill active" id="tabLogin">Login</button>
+        <button type="button" class="pill" id="tabRegister">Create Account</button>
+        <button type="button" class="pill" id="tabForgot">Forgot Password</button>
       </div>
       <form id="authForm">
         <div id="registerFields" style="display:none;">
@@ -300,8 +300,18 @@
           <input type="email" id="authEmail" required placeholder="you@example.com" />
         </label>
         <label><span id="authPasswordLabel">Password</span>
-          <input type="password" id="authPassword" required placeholder="••••••" />
+          <input type="password" id="authPassword" required minlength="4" placeholder="••••••" />
         </label>
+        <div id="confirmPasswordGroup" style="display:none;">
+          <label>Confirm New Password
+            <input type="password" id="authConfirmPassword" minlength="4" placeholder="••••••" />
+          </label>
+        </div>
+        <div id="forgotLinkWrap" style="text-align:right;margin-top:-0.25rem;margin-bottom:0.35rem;">
+          <button type="button" id="forgotLinkBtn" style="background:none;border:none;color:var(--primary);font-size:0.84rem;font-weight:600;cursor:pointer;padding:0;">
+            Forgot password?
+          </button>
+        </div>
         <p class="error-text" id="authError"></p>
         <p id="authSuccess" style="color:var(--success);font-size:0.85rem;min-height:1.1rem;margin:0.25rem 0;"></p>
         <button type="submit" class="btn btn-primary full-width" id="authSubmitBtn">Login</button>
