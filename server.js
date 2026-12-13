@@ -104,14 +104,6 @@ function verifyToken(token) {
   }
 }
 
-// Seed demo user for instant testing
-const existingDemo = db.prepare('SELECT id FROM users WHERE email = ?').get('demo@ielts.app');
-if (!existingDemo) {
-  db.prepare(
-    'INSERT INTO users (name, email, password_hash, track, target_band) VALUES (?, ?, ?, ?, ?)'
-  ).run('Alex Demo', 'demo@ielts.app', hashPassword('demo1234'), 'Academic', 7);
-}
-
 const app = express();
 app.use(compression());
 app.use(express.json({ limit: '1mb' }));
@@ -186,6 +178,20 @@ app.post('/api/auth/login', (req, res) => {
   };
   const token = signToken({ uid: user.id });
   res.json({ token, user });
+});
+
+app.post('/api/auth/forgot-password', (req, res) => {
+  const { email, newPassword } = req.body || {};
+  if (!email || !newPassword || String(newPassword).length < 4) {
+    return res.status(400).json({ error: 'Valid email and new password (4+ chars) are required.' });
+  }
+  const normalizedEmail = String(email).trim().toLowerCase();
+  const userRow = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail);
+  if (!userRow) {
+    return res.status(404).json({ error: 'No account found with that email.' });
+  }
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(String(newPassword)), userRow.id);
+  res.json({ message: 'Password updated! You can now log in with your new password.' });
 });
 
 app.get('/api/auth/me', requireAuth, (req, res) => {

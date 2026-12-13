@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>IELTS Mastery — Academic &amp; Professional Training (Bands 6–9)</title>
   <link rel="stylesheet" href="./styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
@@ -272,6 +272,7 @@
       <div class="auth-tabs">
         <button class="pill active" id="tabLogin">Login</button>
         <button class="pill" id="tabRegister">Create Account</button>
+        <button class="pill" id="tabForgot">Forgot Password</button>
       </div>
       <form id="authForm">
         <div id="registerFields" style="display:none;">
@@ -298,19 +299,17 @@
         <label>Email
           <input type="email" id="authEmail" required placeholder="you@example.com" />
         </label>
-        <label>Password
+        <label><span id="authPasswordLabel">Password</span>
           <input type="password" id="authPassword" required placeholder="••••••" />
         </label>
         <p class="error-text" id="authError"></p>
+        <p id="authSuccess" style="color:var(--success);font-size:0.85rem;min-height:1.1rem;margin:0.25rem 0;"></p>
         <button type="submit" class="btn btn-primary full-width" id="authSubmitBtn">Login</button>
       </form>
-      <div class="demo-box">
-        <button type="button" class="btn btn-outline full-width" id="demoLoginBtn">
-          1-Click Demo Login (demo@ielts.app)
-        </button>
-      </div>
     </div>
   </div>
+
+  <div id="toast" class="toast" aria-live="polite"></div>
 
   <script src="./data-bundle.js"></script>
   <script src="./pdf-client.js"></script>

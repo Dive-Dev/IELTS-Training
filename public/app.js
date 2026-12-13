@@ -26,13 +26,7 @@ function setStaticStore(key, val) {
 }
 
 function getStaticUsers() {
-  const users = getStaticStore('ielts_users_v1', null);
-  if (users && users.length) return users;
-  const seeded = [
-    { id: 1, name: 'Alex Demo', email: 'demo@ielts.app', password: 'demo1234', track: 'Academic', target_band: 7 }
-  ];
-  setStaticStore('ielts_users_v1', seeded);
-  return seeded;
+  return getStaticStore('ielts_users_v1', []);
 }
 
 function getStaticUserFromToken() {
@@ -72,6 +66,18 @@ async function api(url, opts = {}) {
       setStaticStore('ielts_users_v1', users);
       const { password, ...safeUser } = newUser;
       return { token: `static:${newUser.id}`, user: safeUser };
+    }
+
+    if (url === '/api/auth/forgot-password' && method === 'POST') {
+      const email = String(body.email || '').trim().toLowerCase();
+      const newPassword = String(body.newPassword || '');
+      if (newPassword.length < 4) throw new Error('New password must be at least 4 characters.');
+      const users = getStaticUsers();
+      const idx = users.findIndex((u) => u.email === email);
+      if (idx === -1) throw new Error('No account found with that email.');
+      users[idx].password = newPassword;
+      setStaticStore('ielts_users_v1', users);
+      return { message: 'Password updated! You can now log in with your new password.' };
     }
 
     if (url === '/api/auth/me') {
@@ -182,9 +188,40 @@ async function api(url, opts = {}) {
   return data;
 }
 
+// Audio & Toast helpers
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function getPreferredVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  return (
+    voices.find((v) => /en[-_]GB/i.test(v.lang)) ||
+    voices.find((v) => /en[-_]US/i.test(v.lang)) ||
+    voices.find((v) => /^en/i.test(v.lang)) ||
+    null
+  );
+}
+
+function stopAllAudio() {
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {}
+  }
+}
+
 // Navigation
 document.querySelectorAll('.nav-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
+    stopAllAudio();
     document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
     document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
     btn.classList.add('active');
@@ -196,26 +233,49 @@ document.querySelectorAll('.nav-btn').forEach((btn) => {
 const authModal = document.getElementById('authModal');
 document.getElementById('openAuthBtn').addEventListener('click', () => (authModal.style.display = 'flex'));
 document.getElementById('closeAuthBtn').addEventListener('click', () => (authModal.style.display = 'none'));
+authModal.addEventListener('click', (e) => {
+  if (e.target === authModal) authModal.style.display = 'none';
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && authModal.style.display === 'flex') authModal.style.display = 'none';
+});
 
 document.getElementById('tabLogin').addEventListener('click', () => setAuthMode('login'));
 document.getElementById('tabRegister').addEventListener('click', () => setAuthMode('register'));
+document.getElementById('tabForgot').addEventListener('click', () => setAuthMode('forgot'));
 
 function setAuthMode(mode) {
   state.authMode = mode;
   document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
   document.getElementById('tabRegister').classList.toggle('active', mode === 'register');
+  document.getElementById('tabForgot').classList.toggle('active', mode === 'forgot');
   document.getElementById('registerFields').style.display = mode === 'register' ? 'block' : 'none';
-  document.getElementById('authModalTitle').textContent = mode === 'register' ? 'Create Account' : 'Simple Login';
-  document.getElementById('authSubmitBtn').textContent = mode === 'register' ? 'Create Account' : 'Login';
+  document.getElementById('authModalTitle').textContent =
+    mode === 'register' ? 'Create Account' : mode === 'forgot' ? 'Reset Password' : 'Simple Login';
+  document.getElementById('authPasswordLabel').textContent = mode === 'forgot' ? 'New Password' : 'Password';
+  document.getElementById('authSubmitBtn').textContent =
+    mode === 'register' ? 'Create Account' : mode === 'forgot' ? 'Reset Password' : 'Login';
   document.getElementById('authError').textContent = '';
+  document.getElementById('authSuccess').textContent = '';
 }
 
 document.getElementById('authForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   document.getElementById('authError').textContent = '';
+  document.getElementById('authSuccess').textContent = '';
   try {
     const email = document.getElementById('authEmail').value;
     const password = document.getElementById('authPassword').value;
+    if (state.authMode === 'forgot') {
+      const res = await api('/api/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email, newPassword: password })
+      });
+      document.getElementById('authPassword').value = '';
+      setAuthMode('login');
+      document.getElementById('authSuccess').textContent = res.message;
+      return;
+    }
     let res;
     if (state.authMode === 'register') {
       res = await api('/api/auth/register', {
@@ -234,18 +294,6 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
         body: JSON.stringify({ email, password })
       });
     }
-    completeAuth(res);
-  } catch (err) {
-    document.getElementById('authError').textContent = err.message;
-  }
-});
-
-document.getElementById('demoLoginBtn').addEventListener('click', async () => {
-  try {
-    const res = await api('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email: 'demo@ielts.app', password: 'demo1234' })
-    });
     completeAuth(res);
   } catch (err) {
     document.getElementById('authError').textContent = err.message;
@@ -325,7 +373,7 @@ function renderDashboard() {
   const p = state.progress;
   document.getElementById('welcomeText').textContent = state.user
     ? `Welcome back, ${state.user.name}! Track your 100-page study modules and mock tests below.`
-    : 'Log in (or use 1-Click Demo Login) to save completed pages and mock test scores.';
+    : 'Log in or create an account to save completed pages and mock test scores.';
 
   document.getElementById('statPagesTotal').textContent = p ? `${p.totalPagesCompleted} / 400` : '0 / 400';
   document.getElementById('statTrack').textContent = state.user ? state.user.track : 'Academic';
@@ -433,16 +481,83 @@ function renderPageGrid() {
 }
 
 window.goToPage = function (pageNum) {
+  stopAllAudio();
   state.activePageNumber = pageNum;
   renderPageGrid();
   renderCurrentPage();
 };
 
+window.resetStudyFilters = function () {
+  document.getElementById('moduleFilter').value = 'All';
+  document.getElementById('trackFilter').value = 'All';
+  document.getElementById('pageSearch').value = '';
+  applyStudyFilters();
+};
+
+window.playStudyPageAudio = function (band, pageNum) {
+  const statusEl = document.getElementById('studyAudioStatus');
+  if (!('speechSynthesis' in window)) {
+    if (statusEl) statusEl.textContent = 'Audio playback is not supported in this browser.';
+    return;
+  }
+  const page = state.bandPages.find((p) => p.band === band && p.pageNumber === pageNum);
+  if (!page) return;
+  stopAllAudio();
+
+  const rate = Number(document.getElementById('studyAudioRate')?.value) || 1;
+  const segments = [
+    `Band ${page.band}, Page ${page.pageNumber}: ${page.title}.`,
+    `Learning objective: ${page.objective}`,
+    `Explanation: ${page.explanation}`,
+    `Academic example: ${page.academicExample}`,
+    `Professional example: ${page.professionalExample}`,
+    `Common mistake to avoid: ${page.commonMistake}`,
+    `Examiner pro tip: ${page.proTip}`
+  ];
+
+  let idx = 0;
+  const voice = getPreferredVoice();
+
+  function speakNext() {
+    if (idx >= segments.length) {
+      if (statusEl) statusEl.textContent = 'Study audio finished.';
+      return;
+    }
+    if (statusEl) statusEl.textContent = `Speaking section ${idx + 1} of ${segments.length}...`;
+    const utt = new SpeechSynthesisUtterance(segments[idx]);
+    if (voice) utt.voice = voice;
+    utt.rate = rate;
+    utt.onend = () => {
+      idx++;
+      speakNext();
+    };
+    window.speechSynthesis.speak(utt);
+  }
+  speakNext();
+};
+
+window.togglePauseStudyAudio = function () {
+  if (!('speechSynthesis' in window)) return;
+  const statusEl = document.getElementById('studyAudioStatus');
+  if (window.speechSynthesis.paused) {
+    window.speechSynthesis.resume();
+    if (statusEl) statusEl.textContent = 'Resumed study audio.';
+  } else if (window.speechSynthesis.speaking) {
+    window.speechSynthesis.pause();
+    if (statusEl) statusEl.textContent = 'Paused.';
+  }
+};
+
 function renderCurrentPage() {
   const reader = document.getElementById('pageReader');
   const page = state.bandPages.find((p) => p.pageNumber === state.activePageNumber);
-  if (!page) {
-    reader.innerHTML = '<p class="muted">No matching pages found.</p>';
+  if (!page || state.filteredPages.length === 0) {
+    reader.innerHTML = `
+      <div class="box">
+        <p class="muted" style="margin:0 0 0.6rem;">No pages match your current filter or search.</p>
+        <button class="btn btn-primary btn-sm" onclick="resetStudyFilters()">Reset Filters</button>
+      </div>
+    `;
     return;
   }
   const done = isPageDone(page.band, page.pageNumber);
@@ -458,6 +573,22 @@ function renderCurrentPage() {
       <button class="btn btn-sm ${done ? 'btn-success' : 'btn-outline'}" id="togglePageDoneBtn">
         ${done ? '✓ Completed' : 'Mark Page Complete'}
       </button>
+    </div>
+
+    <div class="audio-bar">
+      <div>
+        <span class="audio-status" id="studyAudioStatus">🔊 Study Audio: Listen to this page</span>
+      </div>
+      <div class="inline-controls">
+        <select id="studyAudioRate" aria-label="Study audio speed">
+          <option value="0.85">0.85x</option>
+          <option value="1" selected>1.0x</option>
+          <option value="1.15">1.15x</option>
+        </select>
+        <button class="btn btn-primary btn-sm" type="button" onclick="playStudyPageAudio(${page.band}, ${page.pageNumber})">▶ Play</button>
+        <button class="btn btn-outline btn-sm" type="button" onclick="togglePauseStudyAudio()">⏸ Pause/Resume</button>
+        <button class="btn btn-outline btn-sm" type="button" onclick="stopAllAudio();document.getElementById('studyAudioStatus').textContent='Stopped.';">■ Stop</button>
+      </div>
     </div>
 
     <h2 style="margin:0.75rem 0 0.25rem;">${page.title}</h2>
@@ -517,6 +648,7 @@ function renderCurrentPage() {
       method: 'POST',
       body: JSON.stringify({ band: page.band, pageNumber: page.pageNumber, completed: !done })
     });
+    showToast(!done ? `Page ${page.pageNumber} marked complete!` : `Page ${page.pageNumber} unmarked.`);
     await loadProgress();
   });
 
@@ -770,6 +902,7 @@ window.playListening = function (id, idx) {
   const statusEl = document.getElementById(`listenStatus_${idx}`);
   let lineIdx = 0;
 
+  const voice = getPreferredVoice();
   function speakNext() {
     if (lineIdx >= item.audioScript.length) {
       statusEl.textContent = 'Audio finished.';
@@ -778,6 +911,7 @@ window.playListening = function (id, idx) {
     const line = item.audioScript[lineIdx];
     statusEl.textContent = `Playing (${lineIdx + 1}/${item.audioScript.length}): ${line.speaker}...`;
     const utt = new SpeechSynthesisUtterance(line.text);
+    if (voice) utt.voice = voice;
     utt.rate = rate;
     utt.onend = () => {
       lineIdx++;
