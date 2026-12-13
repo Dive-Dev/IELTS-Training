@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IELTS Mastery — Academic &amp; Professional Training (Bands 6–9)</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">IELTS</span>
+      <div>
+        <h1>IELTS Mastery</h1>
+        <p class="subtitle">Academic &amp; Professional • 100 Pages per Band</p>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" id="navTabs">
+      <button class="nav-btn active" data-view="dashboard">Dashboard</button>
+      <button class="nav-btn" data-view="study">100-Page Study</button>
+      <button class="nav-btn" data-view="listening">Listening</button>
+      <button class="nav-btn" data-view="reading">Reading</button>
+      <button class="nav-btn" data-view="writing">Writing</button>
+      <button class="nav-btn" data-view="grammar">Grammar</button>
+      <button class="nav-btn" data-view="mocks">Mock Tests</button>
+      <button class="nav-btn" data-view="cheatsheet">Cheatsheet &amp; PDFs</button>
+    </nav>
+
+    <div class="auth-area" id="authArea">
+      <button class="btn btn-primary btn-sm" id="openAuthBtn">Login / Sign Up</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- DASHBOARD VIEW -->
+    <section id="view-dashboard" class="view active">
+      <div class="hero-card">
+        <div>
+          <h2>Your IELTS Training Tracker</h2>
+          <p id="welcomeText">Log in to track your 400 study pages (100 pages per band) and mock test scores.</p>
+        </div>
+        <div class="hero-actions">
+          <button class="btn btn-teal" type="button" onclick="downloadAllMaterialsPdf()">Download All Material (PDF)</button>
+          <button class="btn btn-outline" type="button" onclick="downloadCheatsheetPdf()">Cheatsheet PDF</button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">Pages Completed</span>
+          <strong class="stat-value" id="statPagesTotal">0 / 400</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Active Track</span>
+          <strong class="stat-value" id="statTrack">Academic</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Target Band</span>
+          <strong class="stat-value" id="statTargetBand">Band 7.0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Avg. Mock Band</span>
+          <strong class="stat-value" id="statAvgBand">—</strong>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Band Progress (100 Pages Each)</h3>
+          <div class="inline-controls" id="profileControls" style="display:none;">
+            <label>Track:
+              <select id="profileTrackSelect">
+                <option value="Academic">Academic</option>
+                <option value="Professional">Professional</option>
+              </select>
+            </label>
+            <label>Target:
+              <select id="profileBandSelect">
+                <option value="6">Band 6</option>
+                <option value="7">Band 7</option>
+                <option value="8">Band 8</option>
+                <option value="9">Band 9</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="band-progress-grid" id="bandProgressGrid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Recent Mock Test Attempts</h3>
+        </div>
+        <div id="mockHistoryList" class="muted">No mock tests submitted yet. Try a Mock Test to estimate your band!</div>
+      </div>
+    </section>
+
+    <!-- 100-PAGE STUDY VIEW -->
+    <section id="view-study" class="view">
+      <div class="panel">
+        <div class="study-toolbar">
+          <div class="band-pills" id="bandPills">
+            <button class="pill active" data-band="6">Band 6 (100p)</button>
+            <button class="pill" data-band="7">Band 7 (100p)</button>
+            <button class="pill" data-band="8">Band 8 (100p)</button>
+            <button class="pill" data-band="9">Band 9 (100p)</button>
+          </div>
+          <div class="study-filters">
+            <select id="moduleFilter">
+              <option value="All">All Modules (1–100)</option>
+              <option value="Grammar Mastery">1–20: Grammar Mastery</option>
+              <option value="Vocabulary & Collocations">21–40: Vocabulary &amp; Collocations</option>
+              <option value="Reading Strategies">41–60: Reading Strategies</option>
+              <option value="Writing Task 1 & 2">61–80: Writing Task 1 &amp; 2</option>
+              <option value="Listening & Speaking">81–100: Listening &amp; Speaking</option>
+            </select>
+            <select id="trackFilter">
+              <option value="All">All Tracks</option>
+              <option value="Academic">Academic Focus</option>
+              <option value="Professional">Professional Focus</option>
+            </select>
+            <input type="search" id="pageSearch" placeholder="Search topic..." />
+            <button class="btn btn-teal btn-sm" id="downloadBandPdfBtn" type="button" onclick="downloadBandPdf(state.activeBand)">
+              Download Band 6 PDF (100p)
+            </button>
+          </div>
+        </div>
+
+        <div class="study-layout">
+          <aside class="page-navigator">
+            <div class="nav-header">
+              <strong>Pages (<span id="filteredCount">100</span>)</strong>
+              <span class="muted" id="bandDoneBadge">0/100 done</span>
+            </div>
+            <div class="page-grid" id="pageGrid"></div>
+          </aside>
+
+          <article class="page-reader" id="pageReader">
+            <p class="muted">Loading page...</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- LISTENING PRACTICE VIEW -->
+    <section id="view-listening" class="view">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>IELTS Listening Practice (Audio + Distractor Drills)</h2>
+            <p class="muted">Play the spoken recording, watch out for self-correction traps, and check your answers.</p>
+          </div>
+        </div>
+        <div id="listeningContainer" class="cards-stack"></div>
+      </div>
+    </section>
+
+    <!-- READING PRACTICE VIEW -->
+    <section id="view-reading" class="view">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>IELTS Reading Practice (Academic &amp; Professional)</h2>
+            <p class="muted">Practice True / False / Not Given and Multiple Choice on Academic and Workplace passages.</p>
+          </div>
+        </div>
+        <div id="readingContainer" class="cards-stack"></div>
+      </div>
+    </section>
+
+    <!-- WRITING PRACTICE VIEW -->
+    <section id="view-writing" class="view">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>IELTS Writing Lab (Task 1 &amp; Task 2)</h2>
+            <p class="muted">Write with live word-count tracking, get instant structural feedback, and compare with Band 8+ models.</p>
+          </div>
+        </div>
+        <div id="writingContainer" class="cards-stack"></div>
+      </div>
+    </section>
+
+    <!-- GRAMMAR VIEW -->
+    <section id="view-grammar" class="view">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>IELTS Grammar Explanations (Band 6 → 9)</h2>
+            <p class="muted">Compare how the exact same idea evolves from Band 6 to Band 9 in Academic &amp; Professional writing.</p>
+          </div>
+          <button class="btn btn-teal" type="button" onclick="downloadGrammarPdf()">Download Grammar PDF</button>
+        </div>
+        <div id="grammarList" class="cards-stack"></div>
+      </div>
+    </section>
+
+    <!-- MOCK TESTS VIEW -->
+    <section id="view-mocks" class="view">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Interactive Mock Tests</h2>
+            <p class="muted">Timed Reading, Grammar, Listening-Trap &amp; Writing Practice with Instant Band Estimation</p>
+          </div>
+          <select id="mockTrackFilter">
+            <option value="All">All Tracks</option>
+            <option value="Academic">Academic</option>
+            <option value="Professional">Professional</option>
+          </select>
+        </div>
+        <div id="mockSelectorGrid" class="mock-grid"></div>
+        <div id="activeMockContainer" style="display:none;"></div>
+      </div>
+    </section>
+
+    <!-- CHEATSHEET & PDFS VIEW -->
+    <section id="view-cheatsheet" class="view">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>IELTS Master Cheatsheet &amp; Full PDF Downloads</h2>
+            <p class="muted">Download individual 100-page Band guides, the Cheatsheet, Grammar Guide, or the All-in-One Bundle.</p>
+          </div>
+        </div>
+
+        <div class="download-hub">
+          <button class="download-card" type="button" onclick="downloadAllMaterialsPdf()">
+            <strong>Complete All-in-One Study Bundle</strong>
+            <span>Cheatsheet + Grammar + All Mock Tests</span>
+          </button>
+          <button class="download-card" type="button" onclick="downloadCheatsheetPdf()">
+            <strong>Master Cheatsheet PDF</strong>
+            <span>Templates, Band Descriptors &amp; Linkers</span>
+          </button>
+          <button class="download-card" type="button" onclick="downloadGrammarPdf()">
+            <strong>Complete Grammar Guide PDF</strong>
+            <span>Band 6 → 9 Syntax Upgrades &amp; Rules</span>
+          </button>
+          <button class="download-card" type="button" onclick="downloadBandPdf(6)">
+            <strong>Band 6.0 Study Guide (100 Pages)</strong>
+            <span>Full 100-page PDF with Quick Checks</span>
+          </button>
+          <button class="download-card" type="button" onclick="downloadBandPdf(7)">
+            <strong>Band 7.0 Study Guide (100 Pages)</strong>
+            <span>Full 100-page PDF with Quick Checks</span>
+          </button>
+          <button class="download-card" type="button" onclick="downloadBandPdf(8)">
+            <strong>Band 8.0 Study Guide (100 Pages)</strong>
+            <span>Full 100-page PDF with Quick Checks</span>
+          </button>
+          <button class="download-card" type="button" onclick="downloadBandPdf(9)">
+            <strong>Band 9.0 Study Guide (100 Pages)</strong>
+            <span>Full 100-page PDF with Quick Checks</span>
+          </button>
+        </div>
+
+        <div id="cheatsheetContent" class="cheatsheet-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- AUTH MODAL -->
+  <div class="modal-backdrop" id="authModal" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="authModalTitle">Simple Login</h3>
+        <button class="close-btn" id="closeAuthBtn">&times;</button>
+      </div>
+      <div class="auth-tabs">
+        <button class="pill active" id="tabLogin">Login</button>
+        <button class="pill" id="tabRegister">Create Account</button>
+      </div>
+      <form id="authForm">
+        <div id="registerFields" style="display:none;">
+          <label>Full Name
+            <input type="text" id="authName" placeholder="Your name" />
+          </label>
+          <div class="two-col">
+            <label>Track
+              <select id="authTrack">
+                <option value="Academic">Academic</option>
+                <option value="Professional">Professional</option>
+              </select>
+            </label>
+            <label>Target Band
+              <select id="authBand">
+                <option value="6">Band 6</option>
+                <option value="7" selected>Band 7</option>
+                <option value="8">Band 8</option>
+                <option value="9">Band 9</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <label>Email
+          <input type="email" id="authEmail" required placeholder="you@example.com" />
+        </label>
+        <label>Password
+          <input type="password" id="authPassword" required placeholder="••••••" />
+        </label>
+        <p class="error-text" id="authError"></p>
+        <button type="submit" class="btn btn-primary full-width" id="authSubmitBtn">Login</button>
+      </form>
+      <div class="demo-box">
+        <button type="button" class="btn btn-outline full-width" id="demoLoginBtn">
+          1-Click Demo Login (demo@ielts.app)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./data-bundle.js"></script>
+  <script src="./pdf-client.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
